@@ -1,0 +1,72 @@
+// backend/zoom.jsw
+import { fetch } from 'wix-fetch';
+ 
+ 
+const CLIENT_ID = "UhaLVBrdRtNgnHib_hGFg";
+const CLIENT_SECRET = "8O1Ss9iRINRlRJMSTPpQN5RHJt8AzNOj";
+const ACCOUNT_ID = "bu2513YbT1u8CsmRD3w9eA";
+const USER_ID = "vanshbansal1308@gmail.com"
+ 
+export async function createMeetingWithFreshToken(userId) {
+  try {
+    // 1) get access token
+    const basicToken = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
+    const tokenUrl = `https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${ACCOUNT_ID}`;
+ 
+    const tokenRes = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Basic ${basicToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+ 
+    if (!tokenRes.ok) {
+      const txt = await tokenRes.text();
+      console.error("Token request failed:", txt);
+      return { error: 'Token request failed', detail: txt };
+    }
+    const tokenJson = await tokenRes.json();
+    const accessToken = tokenJson.access_token;
+ 
+    // 2) prepare meeting start time = now + 30 minutes, duration 30, timezone detected
+    const now = new Date();
+    now.setMinutes(now.getMinutes() + 30);
+    const startTimeISO = now.toISOString();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+ 
+    // 3) create meeting
+    const meetingUrl = `https://api.zoom.us/v2/users/${encodeURIComponent(USER_ID)}/meetings`;
+    const body = {
+      topic: "Auto Meeting",
+      type: 2,
+      start_time: startTimeISO,
+      duration: 30,
+      timezone: tz,
+      agenda: "Auto-created meeting"
+    };
+ 
+    const meetingRes = await fetch(meetingUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+ 
+    if (!meetingRes.ok) {
+      const errText = await meetingRes.text();
+      console.error("Create meeting failed:", errText);
+      return { error: 'Create meeting failed', detail: errText };
+    }
+ 
+    return await meetingRes.json();
+ 
+  } catch (err) {
+    console.error("Unexpected error:", err);
+    return { error: err.toString() };
+  }
+}
+ 
+ 
