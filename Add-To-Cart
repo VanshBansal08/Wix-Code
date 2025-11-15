@@ -1,0 +1,97 @@
+function delay(ms) {
+       return new Promise(resolve => setTimeout(resolve, ms));
+   }
+
+
+   async function waitForProduct(id, maxRetries = 20, interval = 1000) {
+       for (let attempt = 0; attempt < maxRetries; attempt++) {
+           const product = await getProductById(id);
+           if (product) {
+               return product;
+           }
+           console.log(`Waiting for product to be available... Attempt ${attempt + 1}`);
+           await delay(interval);
+       }
+       throw new Error("Product not found after multiple retries");
+   }
+
+
+   // Your main function
+   async function createAndFetchProduct() {
+       const product = {
+           name: "Customized Box",
+           price: Number(totalPrice),
+           quantity: 1,
+           productType: "physical",
+       };
+
+
+       const newProduct = await createProduct(product);
+       const id = newProduct._id;
+       console.log("Product created with ID:", id);
+
+
+       try {
+           const getProduct = await waitForProduct(id);
+           console.log("Product is now available:", getProduct);
+
+
+           const products = [{
+               productId: getProduct._id,
+               quantity: 1,
+               options: {
+
+
+                   customTextFields: [{
+                       title: "Subscription of",
+                       value: subscription ? subscription : "One Time",
+                   }]
+               }
+
+
+           }];
+
+
+           console.log("Adding product to cart:", id);
+
+
+           cart.addProducts(products)
+               .then((carts) => {
+                   console.log(carts);
+                   const lineItems = carts.lineItems;
+                   const productExists = lineItems.some(item => item.productId === id);
+                   console.log("productExists", productExists);
+                   if (productExists === true) {
+                       const request = {
+                           id: id,
+                           name: "Customized Box",
+                           totalPrice: totalPrice,
+                           image: "https://static.wixstatic.com/media/c991df_dc81cb5d913f42fc95d90368e5ebc1c7~mv2.png",
+                           allProducts: boxProducts
+                       };
+
+
+                       wixData.insert("CustomizedProducts", request).then(() => {
+                           $w("#BuyNow").label = "Added";
+                           setTimeout(() => {
+                               $w("#BuyNow").label = "Add To Cart";
+                               cart.showMiniCart()
+                           }, 2000);
+                       });
+                   } else {
+                       $w("#BuyNow").label = "Error! Try Again";
+                       setTimeout(() => {
+                           $w("#BuyNow").label = "Add To Cart";
+                       }, 2000);
+                   }
+               })
+               .catch((error) => {
+                   console.error("Error adding product to cart:", error);
+               });
+
+
+       } catch (error) {
+           console.error("Failed to fetch product:", error.message);
+       }
+   }
+
