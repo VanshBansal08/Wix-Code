@@ -1,0 +1,695 @@
+import {
+    getFonts,
+    getColors,
+    getSizes,
+    getImages,
+    getTypeOfBackgroundBoard,
+    getTypeOfAllBackgroundBoardColor,
+    getTypeOfOneBackgroundBoardColor
+} from "backend/inputs.jsw";
+
+import { createProduct, getProductById, addProductMedia, addProductToCollection } from "backend/products.jsw";
+import { cart } from "wix-stores"
+let colorInterval;
+let selectedColorName = ""
+let fontPrice = 0;
+let selectedSizeName = "Small"
+let selectedOptions = ""
+let selectedFont = "Neon Glow";
+let selectedCdn = "https://cdn.jsdelivr.net/gh/VanshBansal08/fonts@main/NEON%20GLOW-Light.ttf";
+let selectedText = "Your Text";
+let selectedColor = "#FF00FF";
+let activeBoxIndexFour = null;
+let activeBoxIndexThree = null;
+let activeBoxIndexTwo = null;
+let activeBoxIndexOne = null;
+let activeBoxIndexFive = null
+let backBoardStyleName = ""
+let backBoardStylePrice = 0
+let backBoardColorName = ""
+let backBoardColorPrice = 0
+let signLength = "";
+let singHeight = "";
+let sizePrice = 0;
+let textAlign = "Left"
+let rgbPrice = 1;
+let uvPrice = 0;
+let waterproofingPrice = 1;
+let totalPrice = 0;
+let indoorOrOutdoor = "indoor"
+let indoorOrOutdoorPrice = 1
+$w.onReady(async function () {
+
+    const sizeConfig = {
+        Small: {
+            basePrice: 155,
+            perLetterPrice: 14,
+            secondLineLetterPrice: 15,
+            lineLimit: 2,
+            charLimitPerLine: 8
+        },
+        Standard: {
+            basePrice: 185,
+            perLetterPrice: 16,
+            secondLineLetterPrice: 17,
+            thirdLineLetterPrice: 18,
+            lineLimit: 3,
+            charLimitPerLine: 12
+        },
+        Medium: {
+            basePrice: 215,
+            perLetterPrice: 18,
+            secondLineLetterPrice: 19,
+            thirdLineLetterPrice: 20,
+            lineLimit: 3,
+            charLimitPerLine: 18
+        },
+        Large: {
+            basePrice: 245,
+            perLetterPrice: 20,
+            secondLineLetterPrice: 21,
+            thirdLineLetterPrice: 22,
+            lineLimit: 3,
+            charLimitPerLine: 24
+        },
+        "X Large": {
+            basePrice: 300,
+            perLetterPrice: 25,
+            secondLineLetterPrice: 26,
+            thirdLineLetterPrice: 27,
+            lineLimit: 3,
+            charLimitPerLine: 24
+        },
+
+        // you will add medium, standard, large, xlarge later here
+    };
+
+    // function to calculate price based on size and text
+    function calculateSizePrice(text, size = selectedSizeName) {
+        const config = sizeConfig[size] || sizeConfig.Small; // fallback to small
+
+        // split into lines
+        const lines = text.split("\n");
+
+        // check line limit
+        if (lines.length > config.lineLimit) {
+            return {
+                error: `Line limit exceeded for ${size}. Maximum allowed is ${config.lineLimit}`,
+                totalPrice: 0
+            };
+        }
+
+        let totalPrice = config.basePrice;
+
+        // calculate per line
+        for (let i = 0; i < lines.length; i++) {
+            const lettersCount = lines[i].length;
+
+            // check character limit per line
+            if (lettersCount > config.charLimitPerLine) {
+                return {
+                    error: `Character limit exceeded in line ${i+1}. Maximum allowed is ${config.charLimitPerLine} or You can increase the size`,
+                    totalPrice: 0
+                };
+            }
+
+            if (i === 0) {
+                totalPrice += lettersCount * config.perLetterPrice;
+            } else if (i === 1) {
+                totalPrice += lettersCount * config.secondLineLetterPrice;
+            } else if (i === 2) {
+                totalPrice += lettersCount * config.thirdLineLetterPrice;
+            }
+        }
+
+        return {
+            totalPrice,
+            details: {
+                size,
+                lines: lines.length,
+                lettersPerLine: lines.map(l => l.length)
+            }
+        };
+    }
+
+    // $w("#input1").onInput((e) => {
+    //     selectedText = e.target.value
+    //     calculate(totalPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+    //     applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+    // });
+
+    $w("#input1").onInput((e) => {
+        selectedText = e.target.value;
+
+        // get price based on current size + text
+        const priceResult = calculateSizePrice(selectedText, selectedSizeName);
+
+        if (priceResult.error) {
+            console.log(priceResult.error);
+            $w("#text48").text = priceResult.error
+            $w("#text48").expand()
+            // optionally show message in UI
+        } else {
+            fontPrice = priceResult.totalPrice
+            $w("#text48").collapse()
+            console.log("Total Price:", priceResult.totalPrice);
+            calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+        }
+
+        applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+    });
+
+    $w("#imageX37").onClick(() => {
+        textAlign = "Left"
+        applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+    })
+
+    $w("#imageX38").onClick(() => {
+        textAlign = "Center"
+        applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+    })
+
+    $w("#imageX39").onClick(() => {
+        textAlign = "Right"
+        applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+    })
+
+    const defaultBackBoardColor = await getTypeOfAllBackgroundBoardColor()
+    updateBackBoardColorRepeater(defaultBackBoardColor)
+    const defaultBackBoard = await getTypeOfBackgroundBoard(indoorOrOutdoor)
+    updateBackBoardRepeater(defaultBackBoard)
+    $w("#box31").style.borderColor = "#5761FE"
+    $w("#box31").style.borderWidth = "1px"
+    $w("#box31").onClick(async () => {
+        $w("#box31").style.borderColor = "#5761FE"
+        $w("#box31").style.borderWidth = "1px"
+        indoorOrOutdoor = "indoor"
+        indoorOrOutdoorPrice = 1
+        const data = await getTypeOfBackgroundBoard(indoorOrOutdoor)
+        updateBackBoardRepeater(data)
+        $w("#box32").style.borderColor = "#EEEEEC"
+        $w("#box32").style.borderWidth = "1px"
+        calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+    })
+    $w("#box32").onClick(async () => {
+        $w("#box32").style.borderColor = "#5761FE"
+        $w("#box32").style.borderWidth = "1px"
+        indoorOrOutdoor = "outdoor"
+        indoorOrOutdoorPrice = 2
+        const data = await getTypeOfBackgroundBoard(indoorOrOutdoor)
+        updateBackBoardRepeater(data)
+        $w("#box31").style.borderColor = "#EEEEEC"
+        $w("#box31").style.borderWidth = "1px"
+        calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+    })
+
+    applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+
+    const fonts = await getFonts();
+    const colors = await getColors();
+    const sizes = await getSizes();
+    const images = await getImages()
+
+    $w("#imagesRepeater").data = images
+    $w("#fontRepeater").data = fonts;
+    $w("#colorRepeater").data = colors;
+    $w("#sizeRepeater").data = sizes;
+    $w("#imagesRepeater").onItemReady(($item, itemData) => {
+        // Use the first image if itemData.images is an array
+        let imageUrl = Array.isArray(itemData.images) ? itemData.images[0] : itemData.images;
+
+        if (imageUrl && typeof imageUrl === 'string') {
+            $item("#imageX4").src = imageUrl;
+
+            $item("#imageX4").onClick(() => {
+                $w("#imageX3").src = imageUrl;
+            });
+        }
+    });
+
+    $w("#fontRepeater").onItemReady(($item, itemData) => {
+        $item("#imageX36").src = itemData.image;
+        $item("#imageX36").fitMode = "fit"
+
+        $item("#box2").onClick(() => {
+            selectedFont = itemData.name;
+            selectedCdn = itemData.url;
+            activeBoxIndexOne = itemData._id;
+
+            $w("#fontRepeater").forEachItem(($item, itemData) => {
+                const isActive = itemData._id === activeBoxIndexOne;
+                $item("#box2").style.borderColor = isActive ? "#5761FE" : "#DFDFDF";
+                $item("#box2").style.borderWidth = "2px";
+            });
+            console.log("textAlign in font repeater change", textAlign);
+            applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+
+        });
+    });
+
+    // $w("#sizeRepeater").onItemReady(($item, itemData) => {
+    //     $item("#sizeName").text = itemData.size;
+    //     $item("#price").text = "$ " + (itemData.price).toString();
+    //     $item("#lenght").text = "Length: " + itemData.length;
+    //     $item("#height").text = "Height: " + itemData.height;
+
+    //     $item("#box11").onClick(() => {
+    //         selectedSizeName = itemData.size
+    //         signLength = itemData.length
+    //         singHeight = itemData.height
+    //         activeBoxIndexTwo = itemData._id;
+    //         sizePrice = 0;
+    //         const priceResult = calculateSizePrice(selectedText, selectedSizeName);
+
+    //         if (priceResult.error) {
+    //             console.log(priceResult.error);
+    //             $w("#text48").text = priceResult.error
+    //             $w("#text48").expand()
+    //             // optionally show message in UI
+    //         } else {
+    //             fontPrice = priceResult.totalPrice
+    //             $w("#text48").collapse()
+    //             console.log("Total Price:", priceResult.totalPrice);
+    //             calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+    //         }
+    //         $w("#sizeRepeater").forEachItem(($item, itemData) => {
+    //             const isActive = itemData._id === activeBoxIndexTwo;
+    //             $item("#box11").style.borderColor = isActive ? "#5761FE" : "#DFDFDF";
+    //             $item("#box11").style.borderWidth = "2px";
+    //         });
+
+    //         applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+
+    //     });
+    // });
+
+    let activeBoxIndexTwo; // keep track of selected size
+
+$w.onReady(() => {
+    // after repeater is ready, auto-select the first item
+    $w("#sizeRepeater").onItemReady(($item, itemData, index) => {
+        $item("#sizeName").text = itemData.size;
+        $item("#price").text = "$ " + (itemData.price).toString();
+        $item("#lenght").text = "Length: " + itemData.length;
+        $item("#height").text = "Height: " + itemData.height;
+
+        // ✅ Set default active item = first index (index 0)
+        if (index === 4 && !activeBoxIndexTwo) {
+            activeBoxIndexTwo = itemData._id;
+            selectedSizeName = itemData.size;
+            signLength = itemData.length;
+            singHeight = itemData.height;
+            sizePrice = 0;
+
+            const priceResult = calculateSizePrice(selectedText, selectedSizeName);
+            if (!priceResult.error) {
+                fontPrice = priceResult.totalPrice;
+                calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+            }
+            applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+        }
+
+        // 🎨 Apply border if this item is the active one
+        const isActive = itemData._id === activeBoxIndexTwo;
+        $item("#box11").style.borderColor = isActive ? "#5761FE" : "#DFDFDF";
+        $item("#box11").style.borderWidth = "2px";
+
+        // 🖱️ Click handler
+        $item("#box11").onClick(() => {
+            activeBoxIndexTwo = itemData._id;
+            selectedSizeName = itemData.size;
+            signLength = itemData.length;
+            singHeight = itemData.height;
+            sizePrice = 0;
+
+            const priceResult = calculateSizePrice(selectedText, selectedSizeName);
+            if (priceResult.error) {
+                $w("#text48").text = priceResult.error;
+                $w("#text48").expand();
+            } else {
+                fontPrice = priceResult.totalPrice;
+                $w("#text48").collapse();
+                calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+            }
+
+            // refresh border styles
+            $w("#sizeRepeater").forEachItem(($innerItem, innerData) => {
+                const isActive = innerData._id === activeBoxIndexTwo;
+                $innerItem("#box11").style.borderColor = isActive ? "#5761FE" : "#DFDFDF";
+                $innerItem("#box11").style.borderWidth = "2px";
+            });
+
+            applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+        });
+    });
+});
+
+
+    $w("#colorRepeater").onItemReady(($item, itemData) => {
+        $item("#box5").style.backgroundColor = itemData.hexCode;
+        $item("#text8").text = itemData.colorName;
+
+        $item("#box5").onClick(() => {
+            selectedColor = itemData.hexCode;
+            selectedColorName = itemData.colorName
+            activeBoxIndexThree = itemData._id;
+
+            $w("#colorRepeater").forEachItem(($item, itemData) => {
+                const isActive = itemData._id === activeBoxIndexThree;
+                $item("#box5").style.borderColor = isActive ? "#5761FE" : "#DFDFDF";
+                $item("#box5").style.borderWidth = "2px";
+            });
+
+            applyNeonStyles(selectedText, selectedColor, signLength, singHeight, textAlign);
+
+        });
+    });
+
+    $w("#radioGroup1").onChange((e) => {
+        rgbPrice = 1
+        const value = e.target.value
+        if (value === "RGB : Static Multiple Colors") {
+            rgbPrice = 1.5
+        } else if (value === "RGBW : RGB + a Touch of Class") {
+            rgbPrice = 2
+        } else if (value === "0") {
+            rgbPrice = 1
+        }
+        console.log(rgbPrice);
+        calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+    })
+
+    function updateBackBoardRepeater(data) {
+        $w("#repeater1").data = data
+        $w("#repeater1").onItemReady(($item, itemdata) => {
+            $item("#text26").text = itemdata.name
+            if (itemdata.price === 0) {
+                $item("#text24").text = "Free"
+            } else {
+                $item("#text24").text = "$ " + (itemdata.price).toString()
+            }
+            $item("#box35").onClick(async () => {
+                backBoardStyleName = itemdata.name;
+                backBoardStylePrice = itemdata.price;
+                activeBoxIndexFour = itemdata._id;
+
+                if (itemdata.name === "Naked Neon") {
+                    const data = await getTypeOfOneBackgroundBoardColor()
+                    updateBackBoardColorRepeater(data)
+                } else {
+                    const data = await getTypeOfAllBackgroundBoardColor()
+                    updateBackBoardColorRepeater(data)
+                }
+
+                $w("#repeater1").forEachItem(($item, itemData) => {
+                    const isActive = itemData._id === activeBoxIndexFour;
+                    $item("#box35").style.borderColor = isActive ? "#5761FE" : "#DFDFDF";
+                    $item("#box35").style.borderWidth = "2px";
+                });
+
+                calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+
+            });
+            $item("#imageX9").src = itemdata.styleImage
+            $item("#imageX9").fitMode = "fit"
+        })
+    }
+
+    function updateBackBoardColorRepeater(data) {
+        $w("#repeater2").data = data
+        $w("#repeater2").onItemReady(($item, itemdata) => {
+            $item("#text31").text = itemdata.name
+            if (itemdata.price === 0) {
+                $item("#text29").text = "Free"
+            } else {
+                $item("#text29").text = "$ " + (itemdata.price).toString()
+            }
+            $item("#box39").style.backgroundColor = itemdata.color
+            $item("#box37").onClick(async () => {
+                backBoardColorName = itemdata.name;
+                backBoardColorPrice = itemdata.price;
+                activeBoxIndexFive = itemdata._id;
+
+                $w("#repeater2").forEachItem(($item, itemData) => {
+                    const isActive = itemData._id === activeBoxIndexFive;
+                    $item("#box37").style.borderColor = isActive ? "#5761FE" : "#DFDFDF";
+                    $item("#box37").style.borderWidth = "2px";
+                });
+
+                calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+
+            });
+        })
+    }
+
+    $w("#checkbox1").onChange(() => {
+        const checked = $w("#checkbox1").checked;
+        if (checked) {
+            startColorCycle(selectedText);
+        } else {
+            clearInterval(colorInterval);
+        }
+    });
+
+    $w("#checkboxGroup1").onChange((e) => {
+        const values = e.target.value;
+        selectedOptions = values.join(",");
+        uvPrice = 0;
+        waterproofingPrice = 1;
+
+        // Loop through selected values
+        values.forEach((value) => {
+            if (value === "UV") {
+                uvPrice = 100;
+            }
+
+            // if (value === "Waterproofing") {
+            //     waterproofingPrice = 1.5;
+            // }
+
+        });
+
+        // Calculate
+        calculate(fontPrice, sizePrice, uvPrice, rgbPrice, waterproofingPrice, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice);
+    });
+
+});
+
+$w("#button3").onClick(() => {
+    $w("#button3").disable()
+    createAndFetchNeonSign()
+})
+
+function calculate(fontPrice, sizePrice, uvPrice, rgbMultiplier, waterproofingMultiplier, indoorOrOutdoorPrice, backBoardStylePrice, backBoardColorPrice) {
+
+    let baseTotal = fontPrice + sizePrice + uvPrice + backBoardStylePrice + backBoardColorPrice
+    totalPrice = baseTotal * rgbMultiplier * waterproofingMultiplier * indoorOrOutdoorPrice;
+    // console.log("Total Price:", totalPrice.toFixed(2));
+    $w("#text15").text = "$ " + totalPrice.toFixed(2)
+    $w("#text46").text = "$ " + totalPrice.toFixed(2)
+}
+
+function applyNeonStyles(text = "Your Text", color = "#FF00FF", signLength = "", signHeight = "", textAlign) {
+    const safeText = text;
+    const formattedText = safeText.replace(/\n/g, "<br>");
+    const safeColor = color;
+    const align = textAlign;
+    const safeFont = selectedFont || "Neon Glow";
+    const safeCdn = selectedCdn || "https://cdn.jsdelivr.net/gh/VanshBansal08/fonts@main/NEON%20GLOW-Light.ttf";
+
+    const innerHtml = `
+  <style>
+    @font-face {
+      font-family: '${safeFont}';
+      src: url('${safeCdn}');
+    }
+    #center-wrapper {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    width: 100vw;
+    height: 100vh;
+    background: transparent;
+    position: relative;
+    padding-top: 80px;
+    }
+
+
+    .wrapper {
+      position: relative;
+      display: inline-block;
+      padding: 40px;
+    }
+
+    .neon-text {
+      text-align:${align};
+      font-family: '${safeFont}', sans-serif;
+      font-size: 35px;
+      color: #fff;
+      text-shadow:
+        0 0 5px ${safeColor},
+        0 0 10px ${safeColor},
+        0 0 20px ${safeColor},
+        0 0 30px ${safeColor},
+        0 0 40px ${safeColor},
+        0 0 60px ${safeColor},
+        0 0 80px ${safeColor};
+      white-space: nowrap;
+    }
+
+    .length-line {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: white;
+      margin-top: 10px;
+    }
+
+    .length-label {
+      position: absolute;
+      top: calc(100% + 15px);
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: Arial, sans-serif;
+      font-size: 14px;
+      color: white;
+    }
+
+    .height-line {
+      position: absolute;
+      top: 0;
+      left: 100%;
+      width: 2px;
+      height: 100%;
+      background: white;
+      margin-left: 10px;
+    }
+
+    .height-label {
+      position: absolute;
+      top: 50%;
+      left: calc(100% + 15px);
+      transform: translateY(-50%);
+      font-family: Arial, sans-serif;
+      font-size: 14px;
+      color: white;
+    }
+  </style>
+
+  <div id="center-wrapper">
+    <div class="wrapper">
+      <div class="neon-text">${formattedText}</div>
+      ${signLength ? `<div class="length-line"></div><div class="length-label">${signLength}</div>` : ""}
+      ${signHeight ? `<div class="height-line"></div><div class="height-label">${signHeight}</div>` : ""}
+    </div>
+  </div>
+`;
+
+    $w("#html1").postMessage(innerHtml);
+}
+
+function startColorCycle(text) {
+    const colors = ["#00FF00", "#FF0000", "#FFA500", "#00FFFF", "#FF00FF"];
+    let index = 0;
+
+    applyNeonStyles(text, colors[index],signLength,singHeight,textAlign);
+
+    colorInterval = setInterval(() => {
+        index = (index + 1) % colors.length;
+        applyNeonStyles(text, colors[index],signLength,singHeight,textAlign);
+    }, 2000);
+}
+
+function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+async function waitForProduct(id, maxRetries = 20, interval = 1000) {
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+        const product = await getProductById(id);
+        if (product) {
+            return product;
+        }
+        console.log(`Waiting for product to be available... Attempt ${attempt +
+1}`);
+        await delay(interval);
+    }
+    throw new Error("Product not found after multiple retries");
+}
+
+async function createAndFetchNeonSign() {
+    const product = {
+        name: "Custom Neon Sign",
+        price: totalPrice,
+        quantity: 1,
+        productType: "physical",
+    };
+    const newProduct = await createProduct(product);
+
+    const id = newProduct._id;
+    console.log("Product created with ID:", id);
+    try {
+        const getProduct = await waitForProduct(id);
+        console.log("Product is now available:", getProduct);
+        await addProductToCollection("4c168182-ad26-aa82-5ab8-cc2ffe8ec399", [getProduct._id])
+        const src = "https://aesthesy.com/cdn/shop/products/il_fullxfull_3162887505_kuua_jpg.webp"
+        await addProductMedia(getProduct._id, [{ src: `${src}` }]);
+        const customFields = [];
+
+        const fieldMap = [
+            { title: "Selected Text", value: selectedText },
+            { title: "Selected Alignment", value: textAlign },
+            { title: "Selected Font", value: selectedFont },
+            { title: "Selected Color", value: selectedColorName },
+            { title: "Selected Size", value: selectedSizeName },
+            { title: "Selected Environment", value: indoorOrOutdoor },
+            { title: "Selected Backboard style", value: backBoardStyleName },
+            { title: "Selected Backboard Color", value: backBoardColorName },
+            { title: "Select Options", value: selectedOptions }
+        ];
+
+        // Only include fields that have non-empty values
+        fieldMap.forEach(field => {
+            if (field.value !== undefined && field.value !== null && field.value !== "") {
+                customFields.push({
+                    title: field.title,
+                    value: field.value
+                });
+            }
+        });
+
+        const products = [{
+            productId: getProduct._id,
+            quantity: 1,
+            options: {
+                customTextFields: customFields
+            }
+        }];
+
+        console.log("Adding product to cart:", id);
+        cart.addProducts(products)
+            .then(async (carts) => {
+                console.log(carts);
+                const lineItems = carts.lineItems;
+                const productExists = lineItems.some(item => item.productId ===
+                    id);
+                console.log("productExists", productExists);
+                if (productExists === true) {
+                    $w("#button3").enable()
+                    $w("#button3").label = "Add To Cart"
+                    cart.showMiniCart()
+                } else {
+                    $w("#button3").label = "Error! Try Again";
+                    setTimeout(() => {
+                        $w("#button3").label = "Add To Cart";
+                    }, 2000);
+                }
+            })
+            .catch((error) => {
+                console.error("Error adding product to cart:", error);
+            });
+    } catch (error) {
+        console.error("Failed to fetch product:", error.message);
+    }
+}
